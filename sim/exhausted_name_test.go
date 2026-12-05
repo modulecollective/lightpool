@@ -86,15 +86,14 @@ func uniformLoss(s *Scenario, ppm int) {
 }
 
 type cappedOutcome struct {
-	deaths       int          // observer notifications that the target is dead
-	alive        int          // observers holding the target alive at the horizon
-	observers    int          // nodes other than the target
-	capHolders   int          // observers holding the target at the cap
-	selfAtCap    bool         // the target holds itself at the cap
-	targetAlive  bool         // the target process is running
-	lastRejoin   core.Instant // last observer's join notification for the target
-	lastDeath    core.Instant
-	incarnations []uint64
+	deaths      int          // observer notifications that the target is dead
+	alive       int          // observers holding the target alive at the horizon
+	observers   int          // nodes other than the target
+	capHolders  int          // observers holding the target at the cap
+	selfAtCap   bool         // the target holds itself at the cap
+	targetAlive bool         // the target process is running
+	lastRejoin  core.Instant // last observer's join notification for the target
+	lastDeath   core.Instant
 }
 
 func (o cappedOutcome) String() string {
