@@ -190,9 +190,10 @@ func labelled(t testing.TB, label string) []byte {
 	return b
 }
 
-// TestInjectedFrameReachesOnlyItsRecipient pins the action's delivery: one
-// arrival at the recipient, nothing sent by the claimed sender, and the
-// recipient's core handling it from the sender's address.
+// TestInjectedFrameReachesOnlyItsRecipient pins the action's delivery: the
+// action is traced at the recipient, whose core acts on the frame, and nothing
+// like it happens without the injection. TestExportInjectedTraffic pins that
+// the claimed sender sends nothing.
 func TestInjectedFrameReachesOnlyItsRecipient(t *testing.T) {
 	s := cappedCluster(3, 1, 2*time.Second)
 	s.Actions = append(s.Actions, Action{At: core.Instant(time.Second), Kind: "inject", Node: "n001", Peer: "n002", Data: labelled(t, s.Protocol.Label)})
