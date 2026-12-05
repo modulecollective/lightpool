@@ -26,8 +26,13 @@ sending about 17 datagrams per node-second reaches 2^32 in roughly three
 days. Rotate the primary key well inside that bound. There is no replay
 protection beyond the protocol's own incarnation and sequence checks: a
 captured frame stays valid under its key and can be sent again. Anyone
-trusted to send records can also name a member at the incarnation limit,
-after which that name cannot refute an accusation.
+trusted to send records can also name a member at the incarnation limit.
+That member can never again refute an accusation. Each one, forged or an
+ordinary false suspicion, removes it from every member's view until all of
+them have dropped the dead entry, a few minutes at default settings, after
+which it rejoins still at the limit. Restarting the member does not clear
+the limit while any member holds the record. Stopping it until every
+member has dropped the record, then starting it again, does.
 
 Identity/address/count checks, bounded frame allocation, stream deadlines
 and finite driver queues limit input handling. CIDR admission

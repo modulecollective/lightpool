@@ -45,7 +45,11 @@ Traffic entries carry `id` (independent diagnostic counter), `transport`
 (datagram/stream), `stage` (attempt/sent/arrival/received/handle/drop), `from`, `to`,
 `bytes`, `messages` (stable wire variant names), optional `detail` (drop or
 failure reason), `received` (network arrival time for handler events).
-One datagram attempt may have multiple arrivals (duplication). Stream IDs
+One datagram attempt may have multiple arrivals (duplication). Detail
+`injected` marks a datagram delivered by an `action.inject` event: a frame
+the scenario forged, attributed to the claimed sender (`peer`) but never
+sent by it: it has no `sent` stage, and no latency, fault or loss applies.
+A drop at the recipient replaces the detail with the drop reason. Stream IDs
 identify modeled message writes, not TCP packets; chunk arrivals preserve
 actual byte accounting. Payload contents are omitted, not absent traffic.
 Endpoint names must refer to header nodes (empty to means unresolved route).

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/netip"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -317,9 +318,13 @@ func restartCapped(s *Scenario, at, stopped time.Duration) {
 // TestCappedNameSweep reruns the design pilot over more seeds and a 128-node
 // cluster. It asserts only that every run ends with every observer holding the
 // target alive; the logged table is the evidence the knowledge entry cites.
+// It takes minutes, and CI runs the suite without -short under -race, so it
+// runs only when asked:
+//
+//	LIGHTPOOL_CAPPED_SWEEP=1 go test ./sim -run TestCappedNameSweep -v -timeout 60m
 func TestCappedNameSweep(t *testing.T) {
-	if testing.Short() {
-		t.Skip("sweep")
+	if os.Getenv("LIGHTPOOL_CAPPED_SWEEP") != "1" {
+		t.Skip("set LIGHTPOOL_CAPPED_SWEEP=1 to run the sweep")
 	}
 	type arm struct {
 		name  string
