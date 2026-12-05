@@ -17,11 +17,12 @@ import (
 )
 
 func TestExportMatchesRunAndReplaysState(t *testing.T) {
-	scenarios := []Scenario{fixture(), fixture(), fixture(), fixture()}
+	scenarios := []Scenario{fixture(), fixture(), fixture(), fixture(), fixture()}
 	scenarios[1].Actions = append(scenarios[1].Actions, Action{At: core.Instant(400 * time.Millisecond), Node: "b", Kind: "pause", Duration: 100 * time.Millisecond})
 	scenarios[1].Faults = []Fault{{From: "a", To: "b", Start: 1, End: scenarios[1].Horizon, Duplicate: true}}
 	scenarios[2].Actions = append(scenarios[2].Actions, Action{At: core.Instant(400 * time.Millisecond), Node: "b", Kind: "crash"}, Action{At: core.Instant(500 * time.Millisecond), Node: "b", Kind: "start"}, Action{At: core.Instant(550 * time.Millisecond), Node: "b", Kind: "join", Peer: "a"})
 	scenarios[3].Faults = []Fault{{From: "a", To: "b", Start: 1, End: scenarios[3].Horizon, LossPPM: 300000}}
+	scenarios[4].Actions = append(scenarios[4].Actions, forgedSuspicion(scenarios[4], 300*time.Millisecond, "b", "c", "a"), forgedSuspicion(scenarios[4], 460*time.Millisecond, "c", "a", "b"))
 	var positions []Scenario
 	for _, s := range scenarios {
 		for _, h := range []time.Duration{250 * time.Millisecond, 450 * time.Millisecond, 500 * time.Millisecond, 650 * time.Millisecond, time.Second} {
@@ -387,5 +388,55 @@ func TestExportRecordsActionPeer(t *testing.T) {
 	}
 	if joins != 2 {
 		t.Fatalf("got %d joins", joins)
+	}
+}
+
+// An injected datagram is traced as the forger's packet: an attempt marked
+// injected from the claimed sender, then arrival and receipt at the target,
+// with no send by the claimed sender and no fault applied.
+func TestExportInjectedTraffic(t *testing.T) {
+	s := fixture()
+	s.Faults = []Fault{{From: "c", To: "b", Start: 0, End: s.Horizon, Drop: true}}
+	s.Actions = append(s.Actions, forgedSuspicion(s, 300*time.Millisecond, "b", "c", "a"))
+	var out bytes.Buffer
+	if _, err := Export(s, &out, ExportOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	var stages []string
+	handled := false
+	var id string
+	if _, err := trace.Read(bytes.NewReader(out.Bytes()), func(raw json.RawMessage) error {
+		var e trace.Event
+		if err := json.Unmarshal(raw, &e); err != nil {
+			return err
+		}
+		if e.Kind == "action.inject" {
+			if e.Actor != "b" || e.Peer != "c" {
+				t.Fatalf("inject endpoints: %+v", e)
+			}
+			for _, tr := range e.Traffic {
+				if tr.From != "c" || tr.To != "b" || tr.Transport != "datagram" || len(tr.Messages) != 1 || tr.Messages[0] != "suspect" {
+					t.Fatalf("injected traffic: %+v", tr)
+				}
+				stages = append(stages, tr.Stage+":"+tr.Detail)
+				id = tr.ID
+			}
+		}
+		if e.Kind == "core.datagram" && e.Actor == "b" {
+			for _, tr := range e.Traffic {
+				if tr.ID == id && tr.Stage == "handle" && tr.Detail == "injected" {
+					handled = true
+				}
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"attempt:injected", "arrival:injected", "received:injected"}; !reflect.DeepEqual(stages, want) {
+		t.Fatalf("injected stages %v, want %v", stages, want)
+	}
+	if !handled {
+		t.Fatal("injected datagram never handled by its recipient")
 	}
 }

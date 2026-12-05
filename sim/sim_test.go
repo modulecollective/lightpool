@@ -547,7 +547,18 @@ func replayScenario() Scenario {
 	s := fixture()
 	s.Faults = []Fault{{From: "a", To: "b", Start: core.Instant(500 * time.Millisecond), End: s.Horizon, Drop: true, Duplicate: true, Delay: time.Millisecond, Jitter: time.Millisecond}}
 	s.Actions = append(s.Actions, Action{At: core.Instant(600 * time.Millisecond), Node: "a", Kind: "probe", Peer: "b"}, Action{At: core.Instant(700 * time.Millisecond), Node: "c", Kind: "pause", Duration: 50 * time.Millisecond})
+	s.Actions = append(s.Actions, forgedSuspicion(s, 650*time.Millisecond, "b", "a", "c"))
 	return s
+}
+
+// forgedSuspicion injects, at to, a suspicion of subject at incarnation 1
+// that claims to come from from.
+func forgedSuspicion(s Scenario, at time.Duration, to, from, subject string) Action {
+	b, err := wire.Encode([]wire.Message{{Suspect: &wire.Accusation{Node: subject, Incarnation: 1, From: from}}}, wire.Options{Label: s.Protocol.Label})
+	if err != nil {
+		panic(err)
+	}
+	return Action{At: core.Instant(at), Kind: "inject", Node: to, Peer: from, Data: b}
 }
 
 func TestReplayProcess(t *testing.T) {

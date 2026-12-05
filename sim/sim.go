@@ -31,6 +31,9 @@ type Node struct {
 	Service  time.Duration
 }
 
+// Action is a scheduled scenario input. An "inject" action delivers Data to
+// Node as a datagram from Peer's address at At, bypassing latency, faults and
+// loss: it is a forger's packet, not a send by Peer.
 type Action struct {
 	At               core.Instant
 	Node, Kind, Peer string
@@ -435,6 +438,13 @@ func Validate(s Scenario) error {
 			if !names[a.Peer] {
 				return errors.New("unknown action peer")
 			}
+		case "inject":
+			if !names[a.Peer] {
+				return errors.New("unknown action peer")
+			}
+			if _, err := wire.Decode(a.Data, wire.Options{Label: s.Protocol.Label}); err != nil {
+				return fmt.Errorf("undecodable injected datagram: %w", err)
+			}
 		case "pause", "crash", "start", "leave", "update", "shutdown":
 		default:
 			return errors.New("unsupported scenario action")
@@ -534,6 +544,18 @@ func (r *runner) action(a Action) error {
 		return nil
 	case "pause":
 		m.paused = max(m.paused, r.now.Add(a.Duration))
+		return nil
+	case "inject":
+		messages, err := wire.Decode(a.Data, wire.Options{Label: r.scenario.Protocol.Label})
+		if err != nil {
+			return err
+		}
+		t := r.attempt("datagram", a.Peer, a.Node, messages, len(a.Data))
+		t.Detail = "injected"
+		if r.export != nil {
+			r.export.event.Traffic[len(r.export.event.Traffic)-1].Detail = "injected"
+		}
+		r.datagramArrival(&event{kind: "datagram", from: a.Peer, frame: slices.Clone(a.Data), action: Action{Node: a.Node}, traffic: &t})
 		return nil
 	}
 	if !m.alive {
