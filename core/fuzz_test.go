@@ -592,7 +592,7 @@ func FuzzStep(f *testing.F) {
 }
 
 // TestFuzzSeedsReachEveryEvent keeps the seed corpus honest: every event
-// kind and message kind is decoded by at least one seed.
+// kind is delivered by at least one seed.
 func TestFuzzSeedsReachEveryEvent(t *testing.T) {
 	seen := map[string]bool{}
 	for _, s := range fuzzSeeds() {
@@ -604,7 +604,7 @@ func TestFuzzSeedsReachEveryEvent(t *testing.T) {
 		}
 	}
 	for _, kind := range []string{"core.Start", "core.Join", "core.Ping", "core.Probe", "core.Update", "core.Leave", "core.Shutdown", "core.CancelCommand",
-		"core.Datagram", "core.Work", "core.Fired", "core.Sent", "core.Accepted", "core.Opened", "core.Written", "core.StreamMessage"} {
+		"core.Datagram", "core.Work", "core.Fired", "core.Sent", "core.Accepted", "core.Opened", "core.Written", "core.StreamMessage", "core.Closed"} {
 		if !seen[kind] {
 			t.Errorf("no seed delivers %s; saw %v", kind, seen)
 		}
