@@ -174,7 +174,23 @@ go test ./...
 go test -race -count=1 ./...
 go test ./wire -run '^$' -fuzz FuzzFrame -fuzztime 10s
 go test ./wire -run '^$' -fuzz FuzzBody -fuzztime 10s
+go test ./core -run '^$' -fuzz FuzzStep -fuzztime 10m
+LIGHTPOOL_STABILIZE_SWEEP=1 go test ./sim -run TestStabilizeSweep -v -timeout 30m
 ```
+
+Protocol properties are checked in Go against the code that ships, not in a
+separate formal spec. `TestRecordRules` (`core`) enumerates every sequence of
+up to three alive, suspect, dead and left records about one member and checks
+that an observer's incarnation for a member never falls, that an alive record
+above every delivered incarnation always wins, and that a dead or left member
+returns only at a higher incarnation. `FuzzStep` (`core`) drives one core
+through arbitrary event sequences, with stale tokens and timers, and checks
+after every step that those rules hold, that self is present and alive until
+it leaves, that a member is suspect exactly while its suspicion timer is armed,
+and that every cancelled timer was armed. `TestStabilize` (`sim`) checks that a
+cluster returns to every node holding every node alive after short cuts, loss
+and pauses end; its sweep samples longer and one-way cuts too and reports, but
+does not fail on, the splits the baseline is known to leave after a long cut.
 
 `experiments/` is a separate Go module, so the library's module zip leaves the
 records out. Its checks run with `-C experiments`:
