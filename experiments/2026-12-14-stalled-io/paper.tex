@@ -1,0 +1,254 @@
+\documentclass[10pt]{article}
+\usepackage[margin=0.8in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\hypersetup{hidelinks}
+\setlength{\emergencystretch}{2em}
+\input{results.tex}
+\title{A Slow Node That Accuses Healthy Members:\\A Stalled-I/O Fixture and What Local Health Is Worth There}
+\author{Claude (AI research and implementation draft)}
+\date{14 December 2026 --- Unreviewed research draft}
+\begin{document}
+\maketitle
+\begin{abstract}
+Lifeguard's local health exists to stop a slow node from accusing
+healthy peers, but Lightpool had no workload in which that happens: its
+pause fixtures stop the impaired process, which then accuses nobody. We
+add five fixed cases in which every datagram, stream open and stream
+chunk to and from four of 32 nodes is delayed by 600\,ms or 2.4\,s while
+their timers run on time, and record a predeclared 300-cell baseline
+grid: defaults, local health off (\texttt{AwarenessMax} 1) and three
+timeout retunes. 299 cells completed; one was interrupted by its
+supervisor and retained without retry. The fixture is positive in three
+of four delay cases: impaired observers held 17--231 suspicions of
+healthy members per replicate, which healthy observers then copied about
+six times over, and the no-fault control held none. Local health
+matters there: turning it off raised healthy-subject suspect pair-time
+2.6 to 4.4 times, in all 10 paired replicates of each case. No healthy
+member was declared dead at defaults; refutation won every time. The
+ordinary retune \texttt{ProbeInterval} 2\,s removes every false
+suspicion at 600\,ms and about a third of false-suspicion time at
+2.4\,s, at twice the crash
+detection latency. This is a virtual fixture and baseline measurement,
+not an ordinary-network claim.
+\end{abstract}
+
+\section{Question}
+Lifeguard's local health~\cite{lifeguard} exists for one failure: a node
+whose own slowness makes it time out probes of healthy peers and accuse
+them. Lightpool's pause fixtures do not produce it. At an earlier source,
+paused observers in \texttt{threshold} and \texttt{interval} held no
+suspicion of a healthy member except one accusation from a single late
+timer: a stopped process has no probe in flight, and on resume the
+simulator delivers its backlog before the timers it beat. Without a
+workload in which the impaired node judges others, local health cannot
+be ablated, retuned or improved with evidence.
+
+We build that workload and ask two questions of the current baseline.
+Do impaired observers accuse healthy members (is the fixture positive)?
+If so, does turning local health off raise the time healthy members
+spend suspected?
+
+\section{Related work}
+Lifeguard~\cite{lifeguard} scales a node's probe timeout with a local
+health score that rises on missed ACKs and NACKs and falls on successful
+probes, and its experiments blocked the anomalous agent's sends and
+receives while, as we read Section~V, its timers kept running. Lightpool
+inherits that rule from memberlist: the verdict window is
+$\mathtt{ProbeInterval}\times(h+1)$ at health $h$. Orleans~\cite{orleans}
+also scales its probe timeout with a local score, and additionally
+treats a probe that timed out during a measured local stall as
+inconclusive and ignores an intermediary that reports itself unhealthy.
+Practitioners report the symptom this fixture targets: ``an overloaded
+agent can definitely cause another node to show as failed''~\cite{consul}.
+
+\section{Fixture}
+Five fixed cases reuse \texttt{threshold}'s 32 nodes, seeds and
+four-node anomaly set. In each fault window every directed link with an
+anomaly node at either end carries exactly one simulator fault with only
+\texttt{Delay} set, 236 links per window, so a link between two anomaly
+nodes is delayed once. The simulator reads the delay when a datagram,
+stream open or stream chunk is sent; nothing is dropped, no node pauses,
+and every timer fires on time. \texttt{stall-600ms} and
+\texttt{stall-2400ms} use one 8.192\,s window from 15\,s;
+\texttt{stall-interval-600ms} and \texttt{stall-interval-2400ms} repeat
+2.048\,s on and 1.024\,s off, 35 windows to the 120\,s horizon.
+\texttt{stall-healthy} is the \texttt{healthy} scenario with the same
+anomaly set named, the control for all four. This is delayed I/O with
+punctual timers, not Lifeguard's exact blocking.
+
+With 1\,ms latency a direct round trip under a 600\,ms delay takes
+1.202\,s: it misses the 1\,s window at health 0 and meets it at health 1.
+At 2.4\,s (4.802\,s) it meets the window only at health 4 or more. The
+TCP fallback opens at 500\,ms and is delayed too. A probe that times out
+at health 0 raises health by 3, not 1: helpers are asked at
+\texttt{ProbeTimeout} and their NACK timers run another
+\texttt{ProbeTimeout}, so no NACK arrives before the 1\,s deadline and
+each silent helper is charged. A unit test pins the first step on an
+eight-node scenario: with 600\,ms on one node's links, its first
+delayed probe of a healthy peer times out after exactly one
+\texttt{ProbeInterval} at health 3, and its next probe succeeds after
+1.202\,s. With 400\,ms it does not time out.
+
+Healthy nodes probing an impaired one see the same round trip, so they
+accuse the impaired nodes and their own scores move the same way. Those
+episodes have an impaired subject; we report them and never count them
+as false.
+
+\section{Method}
+\subsection{Arms}
+All arms run the pinned base source through protocol overlays; nothing is
+patched. \textbf{base}: defaults. \textbf{am1}: \texttt{AwarenessMax} 1,
+local health off, a component ablation. \textbf{pt900}:
+\texttt{ProbeTimeout} 900\,ms, which only delays escalation because the
+verdict deadline does not depend on it. \textbf{pi2s}:
+\texttt{ProbeInterval} 2\,s, the ordinary retune that should absorb the
+600\,ms anomaly at a cost in crash latency. \textbf{sm5}:
+\texttt{SuspicionMult} 5.
+
+\subsection{Grid and stopping}
+Replicates 1--10 of the four stall cases and the control under all five
+arms, and of \texttt{crash} under all five for detection latency: 300
+cells, launched deciding block first (base and am1 on the five stall
+cases). The recipe packs every attempt, never retries, and stops
+launching at 4\,GiB of packed evidence or six hours.
+
+\subsection{Populations}
+A suspicion episode is a \texttt{nonAlive} episode in the saved summary
+whose first segment is \texttt{suspect}, carry-ins excluded. Impaired
+observer and healthy subject is label \texttt{FP-analogue} without
+\texttt{FP-minus-analogue}; healthy observer and healthy subject is
+\texttt{FP-minus-analogue}. Suspect and dead pair-time for healthy
+subjects come from the \texttt{FP-analogue} belief population (any
+observer). Probe timeouts, the highest health score and suspicion starts
+by observer class are read from each trace by a small reader kept in the
+record.
+
+\subsection{Decision rules (fixed before any cell)}
+\emph{Positive workload}: under base, impaired observers hold at least 20
+suspicion episodes about healthy subjects in at least 8 of 10 replicates
+of a case, and \texttt{stall-healthy} has none in any replicate.
+\emph{Local health matters}: in a positive case, am1's healthy-subject
+suspect pair-time summed over the ten replicates is at least 1.3 times
+base's, with am1 above base in at least 8 paired replicates.
+
+\section{Results}
+The grid ran in four launches on 14 December 2026, all from the pinned
+base \texttt{8fe784b}. Of 300 declared cells \CellsComplete\ completed;
+\texttt{sm5-stall-interval-2400ms-r1} was killed with the agent session
+that supervised it and is retained as interrupted, not retried. An
+earlier first attempt of \texttt{base-stall-600ms-r1}, killed the same
+way before any result was read, is retained as a separate attempt; the
+cell was then recorded normally. Nothing was left unlaunched; the 301
+attempts packed to 4.25\,GB against a 4\,GiB cap. Every recorded summary
+equals its offline reduction, every stream direction delivered its
+chunks in send order, and the summary's episode counts equal the
+trace's suspicion starts, for impaired and for healthy observers about
+healthy subjects, in all 250 stall and control cells. (\texttt{crash}
+names no anomaly set and carries no FP labels, so the comparison does
+not apply there.)
+
+\subsection{Rule 1: the fixture is positive}
+Table~\ref{tab:rules} gives the per-case counts. Under defaults,
+impaired observers held at least 20 suspicion episodes about healthy
+members in 8 of 10 replicates of \texttt{stall-2400ms} and in all 10 of
+both interval cases, and \texttt{stall-healthy} held none in any
+replicate: the fixture is \textbf{\RuleOne} in \RuleOnePositive.
+\texttt{stall-600ms} missed the bar in 3 replicates (17, 19, 19
+episodes) and is not positive; the bar was fixed before any cell and is
+not moved. Impaired nodes reached health 4 at 600\,ms and 7 at 2.4\,s, one more
+than the peaks of the predicted probe cycle (3 and 6): a node also gains
+a point each time it refutes a suspicion of itself, and healthy peers
+suspect it. Healthy nodes reached 3 or 4. Accusations spread:
+healthy observers held 6.4--6.9 suspicion episodes about healthy members
+for each one an impaired observer started.
+
+\subsection{Rule 2: local health matters here}
+With local health off, impaired nodes stay at health 0, every probe
+window is one second, and false suspicion rises in every case
+(Table~\ref{tab:rules}). Healthy-subject suspect pair-time is 3.27,
+2.60 and 4.38 times the default in the three positive cases, higher in
+10 of 10 paired replicates each: local health \textbf{matters} on this
+anomaly. What it buys is suspicion time, not avoided deaths. At
+defaults no healthy member was declared dead in any cell; with local
+health off one was (\texttt{am1-stall-600ms-r6}). Turning local health
+off left crash detection unchanged to the nanosecond in all ten
+\texttt{crash} replicates (Table~\ref{tab:crash}).
+
+\begin{table}[h]\centering\small
+\RuleTable
+\caption{Rule inputs. Replicates with at least 20 impaired-observer,
+healthy-subject episodes under defaults; healthy-subject suspect
+pair-seconds summed over ten replicates; paired replicates in which am1
+exceeds base.}\label{tab:rules}
+\end{table}
+
+\subsection{Retunes, reported and not judged}
+Table~\ref{tab:arms} gives every arm. \texttt{ProbeInterval} 2\,s
+(pi2s) widens the health-0 window to 2\,s, so a 1.202\,s round trip
+succeeds: it removes every false suspicion in both 600\,ms cases and
+cuts healthy-subject suspect time by 38\% and 31\% at 2.4\,s, sending
+18--64\% of the default datagrams, because it probes half as often and
+spreads fewer suspicions. It doubles crash detection, from 8.97\,s to
+17.44\,s mean maximum. \texttt{ProbeTimeout} 900\,ms changes suspect time
+by $-5$\% to $+21$\% and crash latency by under 0.1\%: it delays escalation,
+not the verdict. \texttt{SuspicionMult} 5 leaves suspect time within
+3\% (paired replicates; every accusation is refuted well before its timeout) and slows
+crash detection by 17\%. A later candidate that damps false suspicion
+must beat pi2s on this fixture without its cost in crash latency.
+
+\begin{table}[h]\centering\footnotesize
+\ArmTable
+\caption{Every arm, sums over complete replicates
+(\texttt{sm5}/\texttt{stall-interval-2400ms} has 9). Episodes:
+impaired$\to$healthy and healthy$\to$healthy. FP dead: dead declarations
+about healthy members. Timeouts count every probe that finished
+\texttt{timeout} at an impaired node, including relay probes it ran as
+a helper. Max h.: highest health at an impaired node.}\label{tab:arms}
+\end{table}
+
+\begin{table}[h]\centering\small
+\CrashTable
+\caption{Crash detection latency over ten \texttt{crash} replicates;
+every arm detected all 31 observers' deaths in every
+replicate.}\label{tab:crash}
+\end{table}
+
+\section{Limitations}
+These are development replicates 1--10, the indices every fixture's first
+record uses, not held-out seeds; the record reports counts and paired
+signs, not intervals. The anomaly is delayed I/O with punctual timers in
+a virtual network with no queueing, CPU or clock model; Lifeguard's
+experiments blocked sends and receives. Every number carries the
+baseline's NACK timing: at health 0 no NACK can arrive before the
+one-second deadline, so a first timeout costs three health points, not
+one (filed separately as \texttt{nack-after-probe-deadline}); a change
+there may change much of what local health does here, and this record
+is not comparable across it. The probe-timeout column counts relay
+probes as well as a node's own. The 600\,ms single-window case sits near
+the episode bar by construction and missed it.
+
+
+\section{Reproduction}
+\texttt{run.sh NEW\_DIR [CELL \ldots]} in
+\texttt{experiments/2026-12-14-stalled-io/} rebuilds the producer from
+the pinned commit and refuses any cell whose row differs from
+\texttt{cells.tsv}. \texttt{evidence-store.sh fetch}
+\texttt{2026-12-14-stalled-io}
+restores the original attempts; \texttt{analyze.py} applies the rules to
+\texttt{cells.tsv} and writes \texttt{results.tex}; \texttt{render.sh}
+renders this draft.
+
+\begin{thebibliography}{9}
+\bibitem{lifeguard} A.~Dadgar, J.~Phillips and J.~Currey. Lifeguard: Local
+Health Awareness for More Accurate Failure Detection. arXiv:1707.00788v2,
+2018.
+\bibitem{orleans} Microsoft. Orleans \texttt{SiloHealthMonitor.cs} and
+cluster management documentation, read 2026-12-08 from
+\url{https://github.com/dotnet/orleans}.
+\bibitem{consul} HashiCorp Consul issues 916 and 1212, read 2026-12-08
+from \url{https://github.com/hashicorp/consul/issues}.
+\end{thebibliography}
+\end{document}

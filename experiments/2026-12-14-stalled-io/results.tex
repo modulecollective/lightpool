@@ -1,0 +1,56 @@
+\newcommand{\RuleOne}{positive}
+\newcommand{\RuleOnePositive}{\texttt{stall-2400ms}, \texttt{stall-interval-600ms}, \texttt{stall-interval-2400ms}}
+\newcommand{\RuleTwo}{matters in stall-2400ms, stall-interval-600ms, stall-interval-2400ms}
+\newcommand{\CellsTotal}{300}
+\newcommand{\CellsComplete}{299}
+\newcommand{\ControlEpisodes}{0}
+\newcommand{\RuleTable}{%
+\begin{tabular}{lrrrrr}\toprule
+Case & reps $\ge 20$ & base FP susp.\ s & am1 FP susp.\ s & ratio & am1 $>$ base\\\midrule
+\texttt{stall-600ms} & 7 & 477.8 & 1,923.0 & 4.02 & 10\\
+\texttt{stall-2400ms} & 8 & 782.9 & 2,560.6 & 3.27 & 10\\
+\texttt{stall-interval-600ms} & 10 & 4,517.6 & 11,730.3 & 2.60 & 10\\
+\texttt{stall-interval-2400ms} & 10 & 3,739.7 & 16,361.4 & 4.38 & 10\\
+\bottomrule\end{tabular}}
+\newcommand{\ArmTable}{%
+\begin{tabular}{llrrrrrrr}\toprule
+Case & arm & imp.$\to$h ep. & h$\to$h ep. & FP dead & FP susp.\ s & imp.\ timeouts & imp.\ max h. & datagrams\\\midrule
+\texttt{stall-600ms} & base & 213 & 1359 & 0 & 477.8 & 183 & 4 & 102,764\\
+ & am1 & 812 & 5162 & 1 & 1,923.0 & 421 & 0 & 110,232\\
+ & pt900 & 193 & 1264 & 0 & 461.9 & 148 & 4 & 102,521\\
+ & pi2s & 0 & 0 & 0 & 0.0 & 103 & 0 & 37,309\\
+ & sm5 & 213 & 1358 & 0 & 477.3 & 183 & 4 & 102,889\\
+\midrule
+\texttt{stall-2400ms} & base & 219 & 1508 & 0 & 782.9 & 134 & 7 & 99,681\\
+ & am1 & 709 & 4730 & 0 & 2,560.6 & 379 & 0 & 112,917\\
+ & pt900 & 215 & 1508 & 0 & 825.2 & 115 & 7 & 99,664\\
+ & pi2s & 115 & 743 & 0 & 487.2 & 95 & 4 & 61,025\\
+ & sm5 & 219 & 1514 & 0 & 785.1 & 134 & 7 & 101,122\\
+\midrule
+\texttt{stall-interval-600ms} & base & 2187 & 14778 & 0 & 4,517.6 & 1399 & 4 & 360,160\\
+ & am1 & 5853 & 39129 & 0 & 11,730.3 & 2682 & 0 & 399,686\\
+ & pt900 & 2078 & 14045 & 0 & 4,300.7 & 685 & 4 & 324,194\\
+ & pi2s & 0 & 0 & 0 & 0.0 & 369 & 0 & 65,923\\
+ & sm5 & 2193 & 14785 & 0 & 4,524.0 & 1399 & 4 & 359,872\\
+\midrule
+\texttt{stall-interval-2400ms} & base & 1450 & 9331 & 0 & 3,739.7 & 1109 & 7 & 384,690\\
+ & am1 & 5893 & 38518 & 0 & 16,361.4 & 3017 & 0 & 501,382\\
+ & pt900 & 1634 & 10767 & 0 & 4,528.0 & 1172 & 7 & 389,301\\
+ & pi2s & 912 & 5942 & 0 & 2,594.8 & 668 & 7 & 245,317\\
+ & sm5 & 1335 & 8715 & 0 & 3,448.9 & 1030 & 7 & 345,911\\
+\midrule
+\texttt{stall-healthy} & base & 0 & 0 & 0 & 0.0 & 0 & 0 & 67,200\\
+ & am1 & 0 & 0 & 0 & 0.0 & 0 & 0 & 67,200\\
+ & pt900 & 0 & 0 & 0 & 0.0 & 0 & 0 & 67,200\\
+ & pi2s & 0 & 0 & 0 & 0.0 & 0 & 0 & 33,613\\
+ & sm5 & 0 & 0 & 0 & 0.0 & 0 & 0 & 67,200\\
+\bottomrule\end{tabular}}
+\newcommand{\CrashTable}{%
+\begin{tabular}{lrrr}\toprule
+Arm & $n$ & mean max s & mean p50 s\\\midrule
+base & 10 & 8.974 & 8.832\\
+am1 & 10 & 8.974 & 8.832\\
+pt900 & 10 & 8.968 & 8.831\\
+pi2s & 10 & 17.444 & 17.275\\
+sm5 & 10 & 10.473 & 10.323\\
+\bottomrule\end{tabular}}
