@@ -444,6 +444,8 @@ func (x *measurements) pauseReference() bool {
 	switch x.spec.Case {
 	case "healthy", "threshold", "threshold-128", "interval", "ordinary-healthy", "ordinary-pause":
 		return true
+	case "stall-600ms", "stall-2400ms", "stall-interval-600ms", "stall-interval-2400ms", "stall-healthy":
+		return true
 	}
 	return false
 }

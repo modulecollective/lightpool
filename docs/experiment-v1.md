@@ -57,12 +57,29 @@ repaired by changing the measurement window or selecting another replicate.
 | `correlated` | For 16.384 seconds, drop datagrams and fail streams from four fixed impaired nodes A to a healthy target T. All other paths stay healthy. |
 | `partial-partition` | The same four A and target T as `correlated`, with both A→T and T→A blocked for 16.384 seconds. All processes keep running and all other links stay healthy. |
 | `partial-partition-healthy` | No faults; retains the paired A/T grouping and the same 27 O→T healthy pairs. |
+| `stall-600ms` | Delay every datagram, stream open and stream chunk sent to or from the `threshold` nodes by 600 ms for 8.192 seconds. Nothing is dropped and no node is paused. |
+| `stall-2400ms` | As `stall-600ms` with a 2.4 s delay. |
+| `stall-interval-600ms` | The 600 ms delay in the `interval` windows: 2.048 seconds on, 1.024 seconds off, through the horizon. |
+| `stall-interval-2400ms` | As `stall-interval-600ms` with a 2.4 s delay. |
+| `stall-healthy` | None; the `healthy` scenario with the `threshold` nodes named as the anomaly set. |
 
 `threshold-128` changes size to 128 and anomaly count to 16. The companions
 `ordinary-healthy`, `ordinary-pause`, and `ordinary-crash` use eight nodes and
 one affected node. None uses forced probes. Targets and anomaly sets are
 selected by sorting per-node SHA256 ranks keyed by the fault seed, separately
 from protocol and schedule seeds.
+
+The stall cases model a slow node whose timers still fire on time: delayed
+I/O with punctual timers, not Lifeguard's exact anomaly, which blocked sends
+and receives. In each window every directed link with an anomaly node at either
+end carries exactly one `Delay` fault, so a link between two anomaly nodes is
+delayed once, not twice (236 links per window). The simulator reads the delay
+when a datagram, stream open or stream chunk is sent: traffic sent before a
+window is not delayed, and traffic sent just before its end still arrives late.
+At defaults a 600 ms delay makes a direct round trip 1.202 s, which misses a
+probe deadline at health 0 and meets it at health 1; 2.4 s (4.802 s) meets it
+only at health 4. All five cases carry the pause cases' `FP-analogue` and
+`FP-minus-analogue` labels; `stall-healthy` is the control for all four.
 
 Seed derivation `sha256-replicate-namespace/v1` hashes its UTF-8 version bytes,
 LE64 replicate index, then UTF-8 namespace (`protocol`, `fault`, `schedule`),
@@ -133,7 +150,7 @@ nanoseconds. The measured interval is [15s,120s], with trace sequence and
 change order resolving equal-time events. Incomplete prefixes end at their
 last valid event and cannot claim a completed experiment.
 
-All populations exclude self-pairs. Pause/no-fault cases label new dead
+All populations exclude self-pairs. Pause, stall and no-fault cases label new dead
 transitions about active running targets outside the fixed anomaly set as
 `FP-analogue`. `FP-minus-analogue` additionally excludes anomalous observers.
 Resuming does not change either population. Correlated cases predeclare O→T

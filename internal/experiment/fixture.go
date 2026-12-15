@@ -58,6 +58,12 @@ func DeriveSeed(replicate uint64, namespace string) uint64 {
 // silently instead of refusing it.
 var silentCases = []string{"correlated-dense", "correlated-dense-latency-100us", "correlated-dense-latency-10ms", "correlated-dense-service-100us", "correlated-dense-service-1ms"}
 
+// stallCases delay every datagram, stream open and stream chunk sent to or
+// from the threshold anomaly set inside the threshold or interval windows. The
+// nodes keep running and their timers fire on time. stall-healthy names the
+// same anomaly set with no fault, so it is the healthy scenario.
+var stallCases = map[string]time.Duration{"stall-600ms": 600 * time.Millisecond, "stall-2400ms": 2400 * time.Millisecond, "stall-interval-600ms": 600 * time.Millisecond, "stall-interval-2400ms": 2400 * time.Millisecond, "stall-healthy": 0}
+
 func Fixture(caseName string, replicate uint64, code string) (Spec, sim.Scenario, error) {
 	name, silent := strings.CutSuffix(caseName, "-silent")
 	if silent && !slices.Contains(silentCases, name) {
@@ -65,8 +71,13 @@ func Fixture(caseName string, replicate uint64, code string) (Spec, sim.Scenario
 	}
 	n, count, shape := 32, 4, name
 	deliveryN, loss, exchange := deliveryCase(name)
+	stall, stalled := stallCases[name]
 	switch name {
 	case "healthy", "crash", "threshold", "interval", "loss", "correlated":
+	case "stall-600ms", "stall-2400ms", "stall-healthy":
+		shape = "threshold"
+	case "stall-interval-600ms", "stall-interval-2400ms":
+		shape = "interval"
 	case "partial-partition", "partial-partition-healthy":
 		shape = "correlated"
 	case "correlated-dense", "correlated-dense-healthy", "correlated-dense-latency-100us", "correlated-dense-latency-10ms", "correlated-dense-service-100us", "correlated-dense-service-1ms", "correlated-dense-buffer-64k", "correlated-dense-buffer-16m":
@@ -213,6 +224,19 @@ func Fixture(caseName string, replicate uint64, code string) (Spec, sim.Scenario
 				duration, step = 2048*time.Millisecond, 3072*time.Millisecond
 			}
 			for at := start; at < end; at = at.Add(step) {
+				if stalled {
+					// Same windows as the pauses, but every directed link touching
+					// an anomaly node carries one Delay entry; timers stay punctual.
+					for _, a := range s.Nodes {
+						for _, b := range s.Nodes {
+							from, to := a.Identity.Name, b.Identity.Name
+							if stall > 0 && from != to && (slices.Contains(spec.Anomaly, from) || slices.Contains(spec.Anomaly, to)) {
+								s.Faults = append(s.Faults, sim.Fault{From: from, To: to, Start: at, End: at.Add(duration), Delay: stall})
+							}
+						}
+					}
+					continue
+				}
 				for _, node := range spec.Anomaly {
 					s.Actions = append(s.Actions, sim.Action{At: at, Kind: "pause", Node: node, Duration: duration})
 				}
